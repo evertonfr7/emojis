@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sorteador de Emojis</title>
+  <style>
+    :root{
+      --bg-1: #111827;
+      --bg-2: #0b1020;
+      --fg: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #6366f1;
+    }
+    html, body {
+      height: 100%;
+    }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Emoji, Noto Color Emoji, Apple Color Emoji, "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+      color: var(--fg);
+      background: radial-gradient(1200px 800px at 10% 10%, var(--bg-1), var(--bg-2));
+      transition: background 600ms ease;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 100%;
+    }
+    header, footer{
+      padding: 12px 16px;
+      opacity: .9;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header {
+      backdrop-filter: blur(6px);
+    }
+    .brand {
+      font-weight: 700; letter-spacing: .3px; font-size: 14px; color: #c7d2fe;
+    }
+    .container {
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+    .card {
+      width: min(980px, 92vw);
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+      padding: 18px;
+      display: grid;
+      gap: 16px;
+    }
+    .controls {
+      display: grid;
+      gap: 10px;
+    }
+    .row {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    }
+    .row > * { flex: 1 1 auto; }
+    textarea {
+      width: 100%;
+      height: 70px;
+      resize: vertical;
+      border-radius: 12px;
+      padding: 12px 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.03);
+      color: var(--fg);
+      font-size: 15px;
+      outline: none;
+    }
+    label { font-size: 12px; color: var(--muted); }
+
+    .btn {
+      appearance: none;
+      border: none;
+      background: linear-gradient(135deg, rgba(99,102,241,.95), rgba(168,85,247,.95));
+      color: white;
+      font-weight: 700;
+      letter-spacing: .2px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform .06s ease, filter .2s ease, box-shadow .2s ease;
+      box-shadow: 0 8px 18px rgba(99,102,241,.35);
+      font-size: 16px;
+      min-width: 220px;
+    }
+    .btn.secondary { background: rgba(255,255,255,.06); box-shadow: none; font-weight: 600; }
+    .btn:disabled{ opacity:.5; cursor: not-allowed; }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.04); }
+    .btn:active { transform: translateY(1px); }
+
+    .stage {
+      display: grid;
+      place-items: center;
+      min-height: clamp(260px, 40vh, 520px);
+      border-radius: 14px;
+      background: rgba(0,0,0,.14);
+      border: 1px dashed rgba(255,255,255,.12);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .emoji {
+      font-size: clamp(72px, 26vw, 240px);
+      filter: drop-shadow(0 10px 14px rgba(0,0,0,.35));
+      line-height: 1;
+      transform: scale(.9);
+      transition: transform 450ms cubic-bezier(.2,.9,.13,1), opacity 220ms ease;
+      user-select: none;
+    }
+    .emoji.pop { transform: scale(1); }
+
+    .stats { display:flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); }
+    .badge { padding:6px 10px; border-radius:999px; background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); color:#cbd5e1 }
+
+    footer { justify-content: center; gap: 12px; font-size: 12px; color: var(--muted); }
+    a { color: #c7d2fe; text-decoration: none; }
+
+    /* tiny toast */
+    .toast{ position: fixed; right: 12px; bottom: 12px; padding:10px 12px; border-radius: 12px; background: rgba(17,24,39,.92); color:#e5e7eb; border:1px solid rgba(255,255,255,.08); font-size: 13px; opacity:0; transform: translateY(8px); transition: all .3s ease; }
+    .toast.show{ opacity:1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🎲 Sorteador de Emojis</div>
+    <div class="stats">
+      <span class="badge" id="remaining">—</span>
+      <span class="badge" id="last">Último: nenhum</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <div class="controls">
+        <label for="input">Cole sua lista de emojis (separados por espaço, vírgula ou em linha). Clique em "Usar lista" para carregar.
+        </label>
+        <div class="row">
+          <textarea id="input" placeholder="Ex.: 😀 😎 🐶 🐱 🍕 🚀 🏖️ 🎧"></textarea>
+          <button class="btn secondary" id="loadBtn" title="Substituir vetor de emojis atual pela lista do campo">Usar lista</button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div id="emoji" class="emoji" aria-live="polite" aria-atomic="true">✨</div>
+      </div>
+
+      <div class="row" style="justify-content:center">
+        <button id="drawBtn" class="btn">🎯 Sortear emoji</button>
+        <button id="resetBtn" class="btn secondary" title="Reiniciar sorteios usando o vetor atual">Reiniciar</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>Dica: edite o vetor <code>EMOJIS</code> no código ou use o campo acima. Sem repetições ✅</span>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <canvas id="hiddenCanvas" width="256" height="256" style="position:fixed; left:-9999px; top:-9999px;"></canvas>
+
+  <script>
+    // ====== CONFIGURÁVEL: vetor inicial de emojis ======
+    const EMOJIS = [
+      "😀","😅","😂","🥳","😎","🤖","🐶","🐱","🐵","🦊","🦄","🐼",
+      "🍕","🍔","🍣","🍩","🍓","🍋","🍇","🍉","🌈","⚽","🏀","🎧",
+      "🚗","🚀","✈️","🛸","🏖️","🌋","⛄","🔥","✨","💎","❤️","💙"
+    ];
+
+    // Estado
+    let pool = [...EMOJIS];
+    let history = [];
+
+    const els = {
+      drawBtn: document.getElementById('drawBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      input: document.getElementById('input'),
+      loadBtn: document.getElementById('loadBtn'),
+      emoji: document.getElementById('emoji'),
+      remaining: document.getElementById('remaining'),
+      last: document.getElementById('last'),
+      toast: document.getElementById('toast'),
+      hiddenCanvas: document.getElementById('hiddenCanvas'),
+      stage: document.getElementById('stage'),
+    };
+
+    const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('pt-BR', {granularity:'grapheme'}) : null;
+
+    function showToast(msg){
+      els.toast.textContent = msg;
+      els.toast.classList.add('show');
+      setTimeout(()=> els.toast.classList.remove('show'), 1700);
+    }
+
+    function updateBadges(){
+      els.remaining.textContent = `Restantes: ${pool.length}`;
+      els.last.textContent = `Último: ${history[history.length-1] || 'nenhum'}`;
+    }
+
+    function parseEmojiString(str){
+      const cleaned = (str||'').replace(/[\n,]+/g, ' ').replace(/\s+/g,' ').trim();
+      if(!cleaned) return [];
+      if(seg){
+        return [...seg.segment(cleaned)].filter(s=> s.isWordLike || s.segment.trim() !== '').map(s=> s.segment).filter(Boolean);
+      }
+      // Fallback razoável
+      return Array.from(cleaned);
+    }
+
+    // Cor util: quantiza para reduzir ruído
+    function quantizeColor(r,g,b, step=16){
+      const rq = Math.min(255, Math.floor(r/step)*step);
+      const gq = Math.min(255, Math.floor(g/step)*step);
+      const bq = Math.min(255, Math.floor(b/step)*step);
+      return (rq<<16) | (gq<<8) | bq;
+    }
+
+    function hexFromInt(i){
+      return '#' + (i>>>0).toString(16).padStart(6,'0');
+    }
+
+    function luminance(r,g,b){
+      const a = [r,g,b].map(v=>{ v/=255; return v<=0.03928? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); });
+      return 0.2126*a[0] + 0.7152*a[1] + 0.0722*a[2];
+    }
+
+    function colorDistance(c1, c2){
+      const r1=(c1>>16)&255, g1=(c1>>8)&255, b1=c1&255;
+      const r2=(c2>>16)&255, g2=(c2>>8)&255, b2=c2&255;
+      const dr=r1-r2, dg=g1-g2, db=b1-b2;
+      return Math.sqrt(dr*dr+dg*dg+db*db);
+    }
+
+    function complementary(hex){
+      const i = parseInt(hex.slice(1),16);
+      const r=255-((i>>16)&255), g=255-((i>>8)&255), b=255-(i&255);
+      return `#${((r<<16)|(g<<8)|b).toString(16).padStart(6,'0')}`;
+    }
+
+    // Fallbacks de gradiente para alguns emojis populares
+    const FALLBACKS = new Map([
+      ["❤️", ["#ff4d6d", "#c81d25"]],
+      ["💙", ["#60a5fa", "#1d4ed8"]],
+      ["🔥", ["#f59e0b", "#ef4444"]],
+      ["✨", ["#a78bfa", "#f472b6"]],
+      ["🍕", ["#fbbf24", "#ef4444"]],
+      ["🚀", ["#60a5fa", "#7c3aed"]],
+      ["🐶", ["#fbbf24", "#7c3e2f"]],
+      ["🐱", ["#f59e0b", "#ef7b45"]],
+      ["🌈", ["#ef4444", "#3b82f6"]],
+      ["⛄", ["#e5e7eb", "#93c5fd"]],
+    ]);
+
+    // Extrai 2 cores dominantes desenhando o emoji no canvas
+    function extractColorsForEmoji(emoji){
+      try{
+        const canvas = els.hiddenCanvas;
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width = 256;
+        const H = canvas.height = 256;
+        ctx.clearRect(0,0,W,H);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '220px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+        ctx.fillText(emoji, W/2, H/2);
+        const {data} = ctx.getImageData(0,0,W,H);
+        const hist = new Map();
+        for(let i=0;i<data.length;i+=4){
+          const r=data[i], g=data[i+1], b=data[i+2], a=data[i+3];
+          if(a<40) continue; // ignora transparente
+          // ignora pixels quase brancos/cinzas escuros de fundo
+          const lum = luminance(r,g,b);
+          const sat = Math.max(r,g,b) - Math.min(r,g,b);
+          if(lum>0.95 || (lum<0.05 && sat<12)) continue;
+          const q = quantizeColor(r,g,b, 24); // 10-11 níveis por canal
+          hist.set(q, (hist.get(q) || 0) + 1);
+        }
+        const sorted = [...hist.entries()].sort((a,b)=> b[1]-a[1]);
+        if(sorted.length === 0) return null;
+        // pega a cor mais comum e outra distante dela
+        const first = sorted[0][0];
+        let second = null, bestDist = 0;
+        for(const [c,_n] of sorted.slice(1, 80)){
+          const d = colorDistance(first, c);
+          if(d>bestDist){ bestDist = d; second = c; }
+        }
+        const c1 = hexFromInt(first);
+        const c2 = second ? hexFromInt(second) : complementary(c1);
+        return [c1, c2];
+      } catch(e){
+        return null;
+      }
+    }
+
+    function setGradientForEmoji(emoji){
+      let colors = extractColorsForEmoji(emoji);
+      if(!colors){ colors = FALLBACKS.get(emoji) || ["#0ea5e9", "#8b5cf6"]; }
+      const [c1, c2] = colors;
+      // Define gradiente na página toda
+      document.body.style.background = `radial-gradient(1200px 800px at 20% 15%, ${c1}, ${c2})`;
+      // e um leve overlay na stage
+      els.stage.style.background = 'rgba(0,0,0,.12)';
+    }
+
+    function drawRandom(){
+      if(pool.length === 0){
+        showToast('Acabaram os emojis! Clique em Reiniciar.');
+        els.drawBtn.disabled = true;
+        return;
+      }
+      const idx = Math.floor(Math.random() * pool.length);
+      const [emoji] = pool.splice(idx, 1);
+      history.push(emoji);
+      els.emoji.style.opacity = 0;
+      requestAnimationFrame(()=>{
+        els.emoji.textContent = emoji;
+        setGradientForEmoji(emoji);
+        void els.emoji.offsetWidth; // reflow
+        els.emoji.style.opacity = 1;
+        els.emoji.classList.add('pop');
+        setTimeout(()=> els.emoji.classList.remove('pop'), 500);
+      });
+      updateBadges();
+      if(pool.length === 0){ els.drawBtn.disabled = true; }
+    }
+
+    function resetPool(){
+      pool = [...EMOJIS];
+      history = [];
+      els.drawBtn.disabled = false;
+      els.emoji.textContent = '✨';
+      document.body.style.background = 'radial-gradient(1200px 800px at 10% 10%, var(--bg-1), var(--bg-2))';
+      updateBadges();
+    }
+
+    function loadFromTextarea(){
+      const list = parseEmojiString(els.input.value);
+      if(list.length === 0){ showToast('Nenhum emoji detectado.'); return; }
+      // substitui o vetor base e reinicia
+      EMOJIS.length = 0; EMOJIS.push(...list);
+      resetPool();
+      showToast(`Carregado ${list.length} emoji${list.length>1?'s':''}.`);
+    }
+
+    // Eventos
+    els.drawBtn.addEventListener('click', drawRandom);
+    els.resetBtn.addEventListener('click', resetPool);
+    els.loadBtn.addEventListener('click', loadFromTextarea);
+
+    // Inicializa
+    updateBadges();
+  </script>
+</body>
+</html>
